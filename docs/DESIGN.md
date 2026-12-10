@@ -77,7 +77,7 @@ bytes[i] = JSON.charCodeAt(i) ^ key      // key: 186（正式）/ 961（试玩�
 | type | 载荷 |
 | --- | --- |
 | `hello` | `{api, now}` |
-| `status` | `{inGame, coins, health, maxHealth, shields, maxShields, immortal, autoWpm, level, omen, levelUpCount, enemyCount, weaponCount, weapons[], hasBoss, seq, error, action}` |
+| `status` | `{inGame, coins, health, maxHealth, shields, maxShields, immortal, autoWpm, reroll, maxReroll, level, omen, levelUpCount, enemyCount, weaponCount, weapons[], hasBoss, seq, error, action}` |
 | `ack` / `err` | 应用指令后的即时回执（同 status 结构） |
 
 ### 下行（修改器 → 游戏）
@@ -111,6 +111,7 @@ bytes[i] = JSON.charCodeAt(i) ^ key      // key: 186（正式）/ 961（试玩�
 | `xp` | 经验值 | 加经验（溢出自动触发升级提示） |
 | `unlock` | — | 解锁炮塔 + 发放全部武器 |
 | `evolveAll` | — | 每把武器触发进化 |
+| `reroll` | `<n>` / `+<n>` / `max <n>` | 设置 / 增加 / 提升上限卡片重随次数 |
 | `listWeapons` | — | 返回武器进度 |
 
 **守卫设计**：除 `listWeapons`/`unlock` 外，所有动作在"不在关卡内"时返回

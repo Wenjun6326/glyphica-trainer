@@ -19,8 +19,9 @@ import * as env from './lib/env.mjs'
 import { createIpcServer, DEFAULT_PORT } from './lib/ipc.mjs'
 import { readSaveFile, writeSaveFile, defaultSave, createSaveFile, editSave, pickSaveFile } from './lib/save.mjs'
 import { install, uninstall, isInstalled, verifyPackage, listBackups } from './lib/patch.mjs'
+import { createLiveState } from './lib/live-state.mjs'
 
-export const VERSION = '1.1.0'
+export const VERSION = '1.2.0'
 
 /* ------------------------------------------------------------------ 输出样式 */
 
@@ -76,10 +77,8 @@ const saveDir = env.resolveSaveDir({ create: true, prefs: { ...prefs, saveDir: A
 
 /* ------------------------------------------------------------- 实时状态 */
 
-const live = { coins: null, health: null, maxShields: null, immortal: null, autoWpm: 0, cheat: null, action: null, actionSeq: 0 }
+const liveState = createLiveState()
 let seqCounter = 0
-let cheatSeqCounter = 0
-let actionSeqCounter = 0
 let lastStatus = null
 let connected = false
 let liveDisabled = false
@@ -110,21 +109,14 @@ function nextSeq() {
 
 function sendState() {
 	if (!ipc.isConnected()) return false
-	const payload = { seq: nextSeq() }
-	if (live.coins !== null) payload.coins = live.coins
-	if (live.health !== null) payload.health = live.health
-	if (live.maxShields !== null) payload.maxShields = live.maxShields
-	if (live.immortal !== null) payload.immortal = live.immortal
-	if (live.autoWpm !== null) payload.autoWpm = live.autoWpm
-	if (live.cheat !== null) {
-		payload.cheat = live.cheat
-		payload.cheatSeq = ++cheatSeqCounter
+	const payload = liveState.buildPayload(nextSeq())
+	const sent = ipc.send(payload)
+	// 发送失败时把一次性指令放回队列，避免丢失
+	if (!sent) {
+		if (payload.cheat) liveState.cheat(payload.cheat)
+		if (payload.action) liveState.action(payload.action)
 	}
-	if (live.action !== null) {
-		payload.action = live.action
-		payload.actionSeq = live.actionSeq
-	}
-	return ipc.send(payload)
+	return sent
 }
 
 /* ------------------------------------------------------------- 存档文件名 */
@@ -257,6 +249,9 @@ function cmdStatus() {
 	console.log(`  ${C.cyan}${t(lang, 'status.shields').padEnd(10)}${C.reset} ${st.shields} / ${st.maxShields}`)
 	console.log(`  ${C.cyan}${t(lang, 'status.immortal').padEnd(10)}${C.reset} ${st.immortal ? t(lang, 'on') : t(lang, 'off')}`)
 	console.log(`  ${C.cyan}${t(lang, 'status.auto').padEnd(10)}${C.reset} ${st.autoWpm ? `${st.autoWpm} WPM` : t(lang, 'off')}`)
+	if (typeof st.reroll === 'number') {
+		console.log(`  ${C.cyan}${t(lang, 'status.reroll').padEnd(10)}${C.reset} ${st.reroll} / ${typeof st.maxReroll === 'number' ? st.maxReroll : '-'}`)
+	}
 	if (st.inGame) {
 		console.log(`  ${C.cyan}${t(lang, 'status.level').padEnd(10)}${C.reset} ${st.level} / ${st.omen}   ${C.dim}${t(lang, 'status.enemies')}: ${st.enemyCount}   ${t(lang, 'status.levelups')}: ${st.levelUpCount}${C.reset}`)
 		console.log(`  ${C.cyan}${t(lang, 'status.weapons').padEnd(10)}${C.reset} ${formatWeapons(st)}`)
@@ -284,7 +279,7 @@ function needConn() {
 
 function applyLive(key, value, msgKey, msgArg) {
 	if (needConn()) return
-	live[key] = value
+	liveState.set(key, value)
 	if (!sendState()) return fail(t(lang, 'live.needconn', port))
 	ok(t(lang, msgKey, msgArg))
 	setTimeout(() => {
@@ -295,8 +290,7 @@ function applyLive(key, value, msgKey, msgArg) {
 function applyAction(name, arg, okKey, okArg) {
 	if (needConn()) return
 	const text = `${name}${arg !== undefined && arg !== null && String(arg) !== '' ? ` ${arg}` : ''}`
-	live.action = text
-	live.actionSeq = ++actionSeqCounter
+	liveState.action(text)
 	if (!sendState()) return fail(t(lang, 'live.needconn', port))
 	ok(t(lang, okKey, okArg === undefined ? text : okArg))
 	setTimeout(() => {
@@ -434,6 +428,31 @@ async function cmdEvolve() {
 	applyAction('evolveAll', '', 'evolve.ok')
 }
 
+/**
+ * /reroll <n>        设为 n 次
+ * /reroll +<n>       增加 n 次
+ * /reroll max <n>    提升上限到 n 并补满
+ */
+async function cmdReroll(rest) {
+	const first = String(rest[0] ?? '').trim()
+	if (!first) return warn(t(lang, 'reroll.usage'))
+	let arg
+	if (/^max$/i.test(first)) {
+		const n = Number(rest[1])
+		if (!Number.isFinite(n) || n < 1) return warn(t(lang, 'reroll.usage'))
+		arg = `max ${Math.trunc(n)}`
+	} else if (first.startsWith('+')) {
+		const n = Number(first.slice(1))
+		if (!Number.isFinite(n)) return warn(t(lang, 'reroll.usage'))
+		arg = `+${Math.trunc(n)}`
+	} else {
+		const n = Number(first)
+		if (!Number.isFinite(n) || n < 0) return warn(t(lang, 'reroll.usage'))
+		arg = String(Math.trunc(n))
+	}
+	applyAction('reroll', arg, 'reroll.ok', arg)
+}
+
 /* --------------------------------------------------------------- 离线存档 */
 
 function cmdSaveShow() {
@@ -537,6 +556,8 @@ async function handleLine(raw) {
 			return void (await cmdUnlock())
 		case '/evolve':
 			return void (await cmdEvolve())
+		case '/reroll':
+			return void (await cmdReroll(rest))
 		case '/cheat':
 			return void (await cmdCheat(rest))
 		case '/status':

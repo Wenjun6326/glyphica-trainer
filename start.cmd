@@ -24,14 +24,17 @@ if not "%NODE%"=="node" goto RUN
 if exist "%APPDATA%\npm\node.exe" set "NODE=%APPDATA%\npm\node.exe"
 if not "%NODE%"=="node" goto RUN
 
-rem 3) Portable runtime downloaded by a previous run.
-if exist "%~dp0runtime\node\node.exe" set "NODE=%~dp0runtime\node\node.exe"
-if not "%NODE%"=="node" goto RUN
+rem 3) Portable runtime downloaded by a previous run (must actually run).
+if not exist "%~dp0runtime\node\node.exe" goto BOOTSTRAP
+"%~dp0runtime\node\node.exe" -v >nul 2>nul
+if errorlevel 1 goto BOOTSTRAP
+set "NODE=%~dp0runtime\node\node.exe"
+goto RUN
 
-rem 4) Nothing found: download a portable Node.js automatically.
+rem 4) Nothing usable: download a portable Node.js automatically.
 :BOOTSTRAP
 echo.
-echo [setup] Node.js was not found on this computer.
+echo [setup] Node.js was not found (or is broken) on this computer.
 echo [setup] Downloading a portable Node.js runtime (~30 MB, one time only).
 echo [setup] Target: "%~dp0runtime\node"
 echo.

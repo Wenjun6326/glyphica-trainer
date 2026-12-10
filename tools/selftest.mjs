@@ -18,6 +18,7 @@ import { readSpk, readEntryData, writeSpk } from '../lib/spk.mjs'
 import { mangleData, demangle, defaultSave, editSave, KEY_NORMAL } from '../lib/save.mjs'
 import { patchMainJs, patchConsoleJs, validateSyntax, install, uninstall, verifyPackage, isInstalled, listBackups } from '../lib/patch.mjs'
 import { createIpcServer } from '../lib/ipc.mjs'
+import { createLiveState } from '../lib/live-state.mjs'
 import { MODIFIER_ROOT, PROJECT_ROOT, SPK_NAME, EXE_NAME, BRIDGE_NAME } from '../lib/env.mjs'
 
 const GAME_DIR = process.env.GLYPHICA_DIR ?? 'D:\\neosphere'
@@ -156,6 +157,7 @@ if (!mainSrc || !consoleSrc) {
 	])
 	check('注入源码语法校验通过', true)
 	check('桥接模块含动作通道', bridgeSrc.includes('actionSeq') && bridgeSrc.includes('ACTIONS.burn'))
+	check('桥接模块含重随动作与状态字段', bridgeSrc.includes('ACTIONS.reroll') && bridgeSrc.includes('maxReroll'))
 }
 
 /* ----------------------------------------------------------- 4. end-to-end */
@@ -230,6 +232,33 @@ console.log('\n[5] TCP 通信协议')
 	await new Promise((r) => setTimeout(r, 150))
 	check('断开触发 onDisconnect', got.disconnected)
 	ipc.stop()
+}
+
+/* --------------------------------------------------- 6. 修改器消息队列 */
+console.log('\n[6] 修改器消息队列（一次性指令不得重放）')
+{
+	const st = createLiveState()
+	st.set('coins', 0)
+	st.set('immortal', false)
+	st.set('autoWpm', 600)
+	const p1 = st.buildPayload(1)
+	check('持续数值进入消息（0/false 也是有效值）', p1.coins === 0 && p1.immortal === false && p1.autoWpm === 600)
+	check('未设置的字段被省略', !('health' in p1) && !('maxShields' in p1))
+	check('普通消息不带一次性指令', !('cheat' in p1) && !('action' in p1))
+
+	st.cheat('coins 100')
+	st.action('burn 5')
+	const p2 = st.buildPayload(2)
+	check('作弊指令随消息发送一次', p2.cheat === 'coins 100' && p2.cheatSeq === 1)
+	check('动作随消息发送一次', p2.action === 'burn 5' && p2.actionSeq === 1)
+	const p3 = st.buildPayload(3)
+	check('后续消息不再重放作弊指令', !('cheat' in p3) && !('cheatSeq' in p3))
+	check('后续消息不再重放动作', !('action' in p3) && !('actionSeq' in p3))
+	check('一次性队列已清空', st.peek().pendingCheat === null && st.peek().pendingAction === null)
+
+	let threw = false
+	try { st.set('nope', 1) } catch (e) { threw = true }
+	check('拒绝未知字段', threw)
 }
 
 /* -------------------------------------------------------------- 清理/汇总 */

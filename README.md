@@ -22,6 +22,7 @@
 | 卡片 | `/new [upgrade\|loot\|evolution]` 弹出升级/战利品/进化卡片界面 |
 | 战斗 | `/burn <秒>` 全体燃烧、`/freeze <秒>` 全体冻结、`/slow <秒>` 全体减速、`/kill [noreward]`、`/clear` |
 | 成长 | `/xp <经验>`、`/unlock` 解锁全部炮塔并发放全部武器 |
+| 重随 | `/reroll <n>` 设为 n、`/reroll +<n>` 增加、`/reroll max <n>` 提升上限并补满 |
 | 内置作弊 | `/cheat <命令> [参数…]` 透传游戏自带 `cheatObject`（30+ 条） |
 | 离线 | `/save-coins`、`/save-show`、`/save-create`（不注入也能改存档） |
 | 其他 | `/status` 实时状态、`/game` 目录、`/launch` 启动游戏 |
@@ -60,6 +61,7 @@
    /coins 999999
    /level up 3
    /burn 10
+   /reroll 5
    /new upgrade
    /auto 400
    ```
@@ -188,14 +190,17 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
 node tools/selftest.mjs
 ```
 
-当前 **28/28 通过**：`.spk` 往返逐字节一致、存档编解码与独立实现一致、补丁幂等 +
-语法校验、临时目录 install→verify→uninstall 还原一致、TCP 协议与动作透传。
+当前 **38/38 通过**：`.spk` 往返逐字节一致、存档编解码与独立实现一致、补丁幂等 +
+语法校验、临时目录 install→verify→uninstall 还原一致、TCP 协议与动作透传、
+修改器消息队列（一次性指令不重放）。
 
 端到端联调（会启动游戏）：
 
 ```powershell
 node tools/test-live.mjs
 ```
+
+当前 **22/22 通过**：实时改值回读、8 类动作回执、`reroll` 数值级验证（7 → 10、上限 9）。
 
 ---
 
@@ -208,6 +213,7 @@ node tools/test-live.mjs
 │   ├── i18n.mjs              # 英/中词条
 │   ├── env.mjs               # 路径与偏好
 │   ├── ipc.mjs               # TCP 服务端
+│   ├── live-state.mjs        # 待发送状态与一次性指令队列（可单测）
 │   ├── spk.mjs               # .spk 读写
 │   ├── patch.mjs             # 注入 / 卸载 / 校验（自包含，直接从包读写）
 │   └── save.mjs              # 存档编解码（DJB2 + XOR）
@@ -215,7 +221,7 @@ node tools/test-live.mjs
 │   └── modifier_bridge.js    # 注入到游戏内的桥接与动作实现
 ├── tools/
 │   ├── bootstrap-node.ps1    # 无 Node.js 时自动下载便携运行时（SHA-256 校验）
-│   ├── selftest.mjs          # 28 项自检
+│   ├── selftest.mjs          # 38 项自检
 │   ├── test-live.mjs         # 端到端联调
 │   ├── probe-startup.mjs     # 启动诊断（观察 inGame 变化）
 │   ├── check-syntax.mjs      # ES Module 语法检查器

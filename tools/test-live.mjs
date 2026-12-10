@@ -68,20 +68,29 @@ assert(seen.some((m) => m.immortal === true), '无敌实时生效')
 assert(seen.some((m) => m.maxShields === 9), '护盾上限实时生效 (9)')
 
 // ---- 动作通道 ----
-const actions = ['listWeapons', 'burn 5', 'freeze 5', 'levelUp 1', 'levelDown', 'newCard upgrade', 'xp 1000', 'kill']
+const actions = ['listWeapons', 'burn 5', 'freeze 5', 'levelUp 1', 'levelDown', 'newCard upgrade', 'xp 1000', 'kill', 'reroll 7', 'reroll +3', 'reroll max 9']
 let actionSeq = Date.now() * 1000
 for (const action of actions) {
+	// 状态帧在低帧率下会很慢，用桥接回执里的时间戳判断是否为本条动作（避免匹配到旧回执）
 	const before = seen.length
+	const sentAt = Date.now()
 	ipc.send({ seq: ++actionSeq, action, actionSeq })
-	const okWait = Date.now() + 6000
+	const name = String(action).split(' ')[0]
+	let hit = null
+	const okWait = Date.now() + 15000
 	while (Date.now() < okWait) {
-		const hit = seen.slice(before).find((m) => m.action && m.action.name === String(action).split(' ')[0])
+		hit = seen.slice(before).find((m) => m.action && m.action.name === name && Number(m.action.ts) >= sentAt - 50)
 		if (hit) break
 		await wait(200)
 	}
-	const hit = seen.slice(before).find((m) => m.action && m.action.name === String(action).split(' ')[0])
 	assert(Boolean(hit), `动作已送达并回执: ${action}`, hit ? (hit.action.ok ? 'ok' : `error=${(hit.action.result || {}).error}`) : '无回执')
 }
+
+// ---- 重随次数（数值级验证） ----
+assert(seen.some((m) => typeof m.reroll === 'number'), '状态回传包含重随次数 reroll')
+assert(seen.some((m) => m.reroll === 7), 'reroll 7 生效（状态回读 7）')
+assert(seen.some((m) => m.reroll === 10), 'reroll +3 生效（状态回读 10）')
+assert(seen.some((m) => m.maxReroll === 9), 'reroll max 9 生效（上限回读 9）')
 
 // ---- 汇总 ----
 const last = seen[seen.length - 1] || {}

@@ -2,6 +2,36 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.2.0] — 2026-12-11
+
+### 新增
+
+- **卡片重随次数**：`/reroll <n>` 设为 n、`/reroll +<n>` 增加、`/reroll max <n>` 提升上限并补满
+  - 重随（reroll）是升级/战利品卡片界面的重抽次数，`reroll` / `maxReroll` 为全局面量
+  - 写入后调用 `ui.buttonHints.refreshReRoll()` 刷新 HUD；若直接写全局未生效则回退到游戏自带的
+    `cheat.reroll(delta)` 增量接口
+  - `/status` 新增「重随 x/y」一行
+
+### 修复
+
+- **一次性指令被重放**：此前 `/cheat` 的序号在每次状态发送时都会递增，导致后续任何命令都会重新执行
+  上一条作弊指令；动作字段在游戏重连后也会重放。现在把待发送状态抽到 `lib/live-state.mjs`，
+  一次性指令（cheat/action）只在触发它的那条消息里出现一次，并新增单测覆盖
+- **`/unlock` 炮塔键名错误**：`Splattershot` 应为 `SplatterShot`，此前该炮塔无法被解锁
+- **`/new` 在自动升级开启时静默选卡**：`autoLevel` 为真时 `levelUp()` 会自动应用升级而不弹界面；
+  现在临时关闭 `autoLevel` 并在回执里标记 `autoLevelDisabled`
+- **`/level down` 回退进化进度卡可能破坏状态**：`evolutionAdd()` 跨阈值时会提升 `evolutionLevel`
+  并重算 `maxEvolution`，无法安全回退；现在仅当 `evolutionLevel === 1` 且进化点足够时才回退，
+  否则明确返回 `evolution-progress-not-reversible` / `evolution-progress-insufficient`
+- **`start.cmd` 会误用损坏的 runtime**：现在先执行 `runtime\node\node.exe -v` 验证，失败则重新引导
+- **`bootstrap-node.ps1` 哈希不匹配即失败**：改为拒绝该镜像并继续尝试下一个源
+- 帮助列表补充 `/clear` 与 `/reroll`
+
+### 验证
+
+- 自检新增「修改器消息队列」分节（一次性指令不重放、0/false 有效值、未知字段拒绝等），共 **38/38 通过**
+- 端到端新增 `reroll` 数值级断言：状态回读 `7` / `10`、上限 `9`，共 **22/22 通过**
+
 ## [1.1.0] — 2026-12-10
 
 **无需预装 Node.js**：启动器会自动检测，缺失时自动下载便携运行时。

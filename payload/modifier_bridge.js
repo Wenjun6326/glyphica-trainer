@@ -277,6 +277,13 @@ function downgradeOne(weapon) {
 	const m = /_upgrade_evolution_(common|uncommon|rare)$/.exec(name)
 	if (m) {
 		const points = { common: 10, uncommon: 20, rare: 30 }[m[1]] || 0
+		// evolutionAdd() 若跨过阈值会提升 evolutionLevel 并重算 maxEvolution，无法安全回退
+		if ((weapon.evolutionLevel || 1) !== 1) {
+			return { ok: false, error: 'evolution-progress-not-reversible', weapon: wname, evolution: name }
+		}
+		if ((weapon.currentEvolution || 0) < points) {
+			return { ok: false, error: 'evolution-progress-insufficient', weapon: wname, evolution: name }
+		}
 		weapon.currentEvolution = Math.max(0, (weapon.currentEvolution || 0) - points)
 		su.splice(idx, 1)
 		const slot = hudSlot(weapon)
@@ -421,6 +428,8 @@ ACTIONS.newCard = function (arg) {
 	}
 	if (menuOpen()) return { ok: false, error: 'menu-already-open' }
 	const kind = String(arg || 'upgrade').toLowerCase()
+	const autoLevelWasOn = Boolean(g.autoLevel)
+	if (autoLevelWasOn) g.autoLevel = false
 	try {
 		if (kind === 'loot') {
 			g.ui.showLootUI(false)
@@ -440,7 +449,7 @@ ACTIONS.newCard = function (arg) {
 			g.levelUpCount = 1
 			g.levelUp()
 		}
-		return { ok: true, screen: 'upgrade', levelUpCount: g.levelUpCount }
+		return { ok: true, screen: 'upgrade', levelUpCount: g.levelUpCount, autoLevelDisabled: autoLevelWasOn }
 	} catch (e) {
 		return { ok: false, error: String(e).slice(0, 80) }
 	}
@@ -464,7 +473,7 @@ ACTIONS.unlock = function () {
 	let unlocked = 0
 	try {
 		g.save.mainWeaponsUnlocked = g.save.mainWeaponsUnlocked || {}
-		const names = ['Repeater', 'HeatRay', 'Barrage', 'Wildcard', 'Overmind', 'Splattershot']
+		const names = ['HeatRay', 'Barrage', 'SplatterShot', 'Overmind', 'Wildcard']
 		for (let i = 0; i < names.length; i++) {
 			if (g.save.mainWeaponsUnlocked[names[i]] !== true) {
 				g.save.mainWeaponsUnlocked[names[i]] = true
@@ -495,6 +504,64 @@ ACTIONS.evolveAll = function () {
 		}
 	}
 	return { ok: count > 0, count: count, errors: errors }
+}
+
+ACTIONS.reroll = function (arg) {
+	const g = G()
+	if (!g) return { ok: false, error: 'no-global' }
+	const raw = String(arg || '').trim()
+	if (!raw) return { ok: false, error: 'missing-argument' }
+
+	let mode = 'set'
+	let text = raw
+	if (text.charAt(0) === '+') {
+		mode = 'add'
+		text = text.slice(1).trim()
+	} else if (/^max\b/i.test(text)) {
+		mode = 'max'
+		text = text.replace(/^max\b/i, '').trim()
+	}
+
+	const n = Math.trunc(Number(text))
+	if (!isFinite(n)) return { ok: false, error: 'bad-number' }
+
+	const before = {
+		reroll: typeof g.reroll === 'number' ? g.reroll : 0,
+		maxReroll: typeof g.maxReroll === 'number' ? g.maxReroll : 0
+	}
+	let desired = before.reroll
+	if (mode === 'add') desired = before.reroll + n
+	else if (mode === 'set') desired = n
+	else {
+		g.maxReroll = Math.max(1, Math.min(9999, n))
+		desired = Math.max(before.reroll, g.maxReroll)
+	}
+	desired = Math.max(0, Math.min(9999, desired))
+	g.reroll = desired
+
+	// 兜底：若直接写全局未生效（变量可能被模块闭包持有），退回游戏自带增量接口
+	if ((typeof g.reroll === 'number' ? g.reroll : before.reroll) !== desired) {
+		try {
+			const api = g.__glyphicaCheat
+			if (api && typeof api.reroll === 'function') api.reroll(desired - before.reroll)
+		} catch (e) { /* ignore */ }
+	}
+
+	try {
+		if (g.ui && g.ui.buttonHints && g.ui.buttonHints.ready && !g.ui.buttonHints.animating) {
+			g.ui.buttonHints.refreshReRoll()
+		}
+	} catch (e) { /* ignore */ }
+
+	return {
+		ok: true,
+		mode: mode,
+		before: before,
+		after: {
+			reroll: typeof g.reroll === 'number' ? g.reroll : null,
+			maxReroll: typeof g.maxReroll === 'number' ? g.maxReroll : null
+		}
+	}
 }
 
 ACTIONS.listWeapons = function () {
@@ -597,6 +664,8 @@ function snapshot() {
 		maxShields: g && typeof g.maxShields === 'number' ? g.maxShields : null,
 		immortal: Boolean(g && g.immortal),
 		autoWpm: g && typeof g.wpmSimulator === 'number' ? g.wpmSimulator : 0,
+		reroll: g && typeof g.reroll === 'number' ? g.reroll : null,
+		maxReroll: g && typeof g.maxReroll === 'number' ? g.maxReroll : null,
 		level: g ? g.currentLevel : null,
 		omen: g ? g.omenLevel : null,
 		levelUpCount: g ? g.levelUpCount : null,

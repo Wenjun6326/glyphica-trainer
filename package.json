@@ -1,6 +1,6 @@
 {
 	"name": "glyphica-trainer",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"description": "Console-window trainer for the neoSphere build of Glyphica: bilingual UI, TCP live control, weapon upgrade/downgrade, card screens, burn/freeze/kill-all, offline save editing.",
 	"type": "module",
 	"bin": {
