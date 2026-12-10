@@ -1,0 +1,51 @@
+{
+	"name": "glyphica-trainer",
+	"version": "1.0.0",
+	"description": "Console-window trainer for the neoSphere build of Glyphica: bilingual UI, TCP live control, weapon upgrade/downgrade, card screens, burn/freeze/kill-all, offline save editing.",
+	"type": "module",
+	"bin": {
+		"glyphica-trainer": "trainer.mjs"
+	},
+	"scripts": {
+		"start": "node trainer.mjs",
+		"test": "node tools/selftest.mjs",
+		"test:live": "node tools/test-live.mjs"
+	},
+	"engines": {
+		"node": ">=18"
+	},
+	"license": "MIT",
+	"author": "Wenjun6326",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/Wenjun6326/glyphica-trainer.git"
+	},
+	"bugs": {
+		"url": "https://github.com/Wenjun6326/glyphica-trainer/issues"
+	},
+	"homepage": "https://github.com/Wenjun6326/glyphica-trainer#readme",
+	"keywords": [
+		"glyphica",
+		"trainer",
+		"modifier",
+		"neosphere",
+		"cheat",
+		"console",
+		"bilingual",
+		"tcp"
+	],
+	"os": [
+		"win32"
+	],
+	"files": [
+		"start.cmd",
+		"trainer.mjs",
+		"lib/",
+		"payload/",
+		"tools/",
+		"docs/",
+		"README.md",
+		"CHANGELOG.md",
+		"LICENSE"
+	]
+}

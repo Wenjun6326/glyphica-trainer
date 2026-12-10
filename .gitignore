@@ -1,0 +1,19 @@
+# 依赖
+node_modules/
+
+# 运行时生成
+prefs.json
+*.log
+
+# 原始游戏包备份（体积巨大，且含游戏数据，绝不入库）
+backups/
+*.bak
+
+# 自检临时目录
+.selftest-*/
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
