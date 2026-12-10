@@ -68,7 +68,8 @@ function releaseBody() {
 	const file = path.join(ROOT, 'CHANGELOG.md')
 	if (!fs.existsSync(file)) return ''
 	const text = fs.readFileSync(file, 'utf8')
-	const start = text.indexOf('## [1.0.0]')
+	const m = /^## \[([^\]]+)\]/m.exec(text)
+	const start = m ? m.index : -1
 	if (start < 0) return text.slice(0, 4000)
 	const rest = text.slice(start)
 	const next = rest.indexOf('\n## ', 1)

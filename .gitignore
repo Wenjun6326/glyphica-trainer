@@ -9,6 +9,9 @@ prefs.json
 backups/
 *.bak
 
+# 自动下载的便携版 Node.js
+runtime/
+
 # 自检临时目录
 .selftest-*/
 

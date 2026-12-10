@@ -40,10 +40,28 @@ function check(name, cond, detail = '') {
 /* ---------------------------------------------------------------- 1. spk */
 console.log('\n[1] .spk 写入器往返（以原始游戏包为基准）')
 const originalSpk = path.join(GAME_DIR, SPK_NAME)
-if (!fs.existsSync(originalSpk)) {
-	console.log(`  SKIP  找不到 ${originalSpk}（可用 GLYPHICA_DIR 指定）`)
+// 若游戏包已被注入补丁，则以最新备份（原始包）为基线，保证自检在"已安装/未安装"两种状态下都能跑
+let baselineSpk = originalSpk
+let baselineNote = ''
+if (fs.existsSync(originalSpk)) {
+	try {
+		if (isInstalled(GAME_DIR)) {
+			const backups = listBackups()
+			if (backups.length) {
+				baselineSpk = backups[0].path
+				baselineNote = `游戏包已打补丁，改用原始备份作为基线 (${path.basename(baselineSpk)})`
+			}
+		}
+	} catch {
+		/* ignore */
+	}
+}
+if (baselineNote) console.log(`  注意: ${baselineNote}`)
+
+if (!fs.existsSync(baselineSpk)) {
+	console.log(`  SKIP  找不到 ${baselineSpk}（可用 GLYPHICA_DIR 指定）`)
 } else {
-	const origPkg = readSpk(originalSpk)
+	const origPkg = readSpk(baselineSpk)
 	const origSums = new Map()
 	for (const e of origPkg.entries) origSums.set(e.name, sha(readEntryData(origPkg, e)))
 	console.log(`  原始包: ${origPkg.numFiles} 成员, ${origPkg.size} 字节`)
@@ -112,7 +130,7 @@ console.log('\n[3] 补丁函数')
 let mainSrc = ''
 let consoleSrc = ''
 try {
-	const pkg = readSpk(originalSpk)
+	const pkg = readSpk(baselineSpk)
 	const mainEntry = pkg.entries.find((e) => e.name === 'scripts/core/main.js')
 	const consoleEntry = pkg.entries.find((e) => e.name === 'scripts/core/console.js')
 	if (mainEntry) mainSrc = readEntryData(pkg, mainEntry).toString('utf8')
@@ -142,18 +160,18 @@ if (!mainSrc || !consoleSrc) {
 
 /* ----------------------------------------------------------- 4. end-to-end */
 console.log('\n[4] 端到端：临时目录 install → verify → uninstall')
-if (!fs.existsSync(originalSpk)) {
+if (!fs.existsSync(baselineSpk)) {
 	console.log('  SKIP  找不到原始游戏包')
 } else {
 	const sandbox = path.join(tmpRoot, 'game')
 	fs.mkdirSync(sandbox, { recursive: true })
 	fs.copyFileSync(path.join(GAME_DIR, EXE_NAME), path.join(sandbox, EXE_NAME))
-	fs.copyFileSync(originalSpk, path.join(sandbox, SPK_NAME))
+	fs.copyFileSync(baselineSpk, path.join(sandbox, SPK_NAME))
 	const beforeSha = sha(fs.readFileSync(path.join(sandbox, SPK_NAME)))
 	const backupsBefore = new Set(listBackups().map((b) => b.name))
 
 	const inst = install({ gameDir: sandbox })
-	const origCount = readSpk(originalSpk).numFiles
+	const origCount = readSpk(baselineSpk).numFiles
 	check('安装后成员数 +1', inst.numFiles === origCount + 1, String(inst.numFiles))
 	check('已标记为已安装', isInstalled(sandbox))
 	const ver = verifyPackage(sandbox)

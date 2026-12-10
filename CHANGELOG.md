@@ -2,6 +2,36 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.0] — 2026-12-10
+
+**无需预装 Node.js**：启动器会自动检测，缺失时自动下载便携运行时。
+
+### 新增
+
+- **Node.js 自动检测与安装**（`start.cmd` + `tools/bootstrap-node.ps1`）
+  - 检测顺序：`PATH` → 常见安装目录 → 上次下载的 `runtime\node\` → 自动下载
+  - 下载源按顺序回退：nodejs.org → npmmirror → 清华 → 阿里云 → 华为云
+  - 校验官方 `SHASUMS256.txt` 的 SHA-256（源不提供时跳过并提示）
+  - 解压优先用系统 `tar.exe`（PS 5.1 的 `Expand-Archive` 对大 zip 不可靠），失败再回退
+  - 解压到 `runtime\node\`（已加入 `.gitignore`），不修改系统 PATH、不写注册表
+  - 失败时清理半成品并给出两种手动方案
+  - 支持 `HTTPS_PROXY` / `HTTP_PROXY` 代理环境变量
+- 修改器 banner 显示当前 `node` 版本，便于排查环境问题
+
+### 修复
+
+- 引导脚本在"从 PowerShell 7 启动 Windows PowerShell 5.1"的环境下
+  `Get-FileHash` 等模块命令不可用（继承的 `PSModulePath` 指向 PS7）：
+  改用零依赖的 .NET SHA-256 实现，并防御性修复 `PSModulePath`
+- `tools/publish.mjs` 的 Release 正文改为自动取 CHANGELOG 里最新的版本小节
+  （之前硬编码 `1.0.0`）
+
+### 验证
+
+- 清空 `PATH` 后运行 `start.cmd`：检测到缺失 → 下载 → **SHA-256 校验通过** →
+  解压 → `node -v` 通过 → 自动继续启动修改器（退出码 0），`runtime\node\` 就位
+- 已有 Node.js 时走原路径，不触发下载
+
 ## [1.0.0] — 2026-12-10 · 正式版
 
 首个正式版本。字体中文界面 + 英/中双语，实时 TCP 控制，自包含安装。

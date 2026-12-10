@@ -20,7 +20,7 @@ import { createIpcServer, DEFAULT_PORT } from './lib/ipc.mjs'
 import { readSaveFile, writeSaveFile, defaultSave, createSaveFile, editSave, pickSaveFile } from './lib/save.mjs'
 import { install, uninstall, isInstalled, verifyPackage, listBackups } from './lib/patch.mjs'
 
-export const VERSION = '1.0.0'
+export const VERSION = '1.1.0'
 
 /* ------------------------------------------------------------------ 输出样式 */
 
@@ -156,7 +156,7 @@ function printBanner() {
 	console.log(`  ${t(lang, 'game.label', gameDir ?? '-')}`)
 	if (gameDir) {
 		const inst = isInstalled(gameDir)
-		console.log(`  ${C.dim}patch: ${inst ? 'installed' : 'not installed'} | port: ${port} | saves: ${saveDir ?? '-'}${C.reset}`)
+		console.log(`  ${C.dim}node ${process.version} | patch: ${inst ? 'installed' : 'not installed'} | port: ${port} | saves: ${saveDir ?? '-'}${C.reset}`)
 	}
 	console.log('')
 }

@@ -33,12 +33,15 @@
 ### 环境要求
 
 - Windows 10/11
-- [Node.js](https://nodejs.org/) 18 或更新（`start.cmd` 会自动在 PATH 与常见安装目录里查找）
-- 游戏：neoSphere 版《Glyphica》（`neosphere.exe` + `glyphica.spk`）
+- **无需预装 Node.js**：`start.cmd` 会自动检测；找不到时自动下载官方便携版 Node.js
+  到 `runtime\node\`（约 30 MB，仅首次，带 SHA-256 校验与多镜像回退）
+- 已安装的 Node.js 18+ 也能直接使用（PATH 或常见安装目录）
 
 ### 步骤
 
 1. 把本仓库放到任意目录，双击 **`start.cmd`**（或 `node trainer.mjs`）。
+   - 首次运行若本机没有 Node.js，会显示 `[setup] ... Downloading a portable Node.js runtime`
+     并自动完成下载/解压，之后直接进入修改器；该目录已被 git 忽略，不会污染仓库。
 2. 第一次使用，指向自己的游戏目录（默认 `D:\neosphere`）：
    ```
    /game "D:\你的游戏目录"
@@ -133,6 +136,21 @@ node trainer.mjs /coins 500000
 4. `/level down` 只能回退**可逆**的升级（modifier 记账型与进化进度卡）；
    字段型升级/进化不可逆，会返回 `upgrade-not-reversible` 并且**不改动任何状态**。
 5. `/install` 每次重写约 240 MB 的游戏包（约 10–20 秒）。
+6. **首次运行需要联网**下载 Node.js 便携版（约 30 MB）；失败时会依次尝试
+   nodejs.org、npmmirror、清华、阿里云、华为云镜像，并给出手动安装指引。
+   下载成功后完全离线可用。
+
+### 没有 Node.js 时会发生什么
+
+`start.cmd` 的检测顺序：
+
+1. `PATH` 里的 `node`
+2. 常见安装目录（`%ProgramFiles%\nodejs`、`%LOCALAPPDATA%\Programs\node`、`%APPDATA%\npm` 等）
+3. 上次自动下载的 `runtime\node\node.exe`
+4. 都没有 → 调用 `tools/bootstrap-node.ps1` 自动下载并校验 SHA-256，解压到 `runtime\node\`
+
+自动下载失败时不会留下半成品：脚本会删除未通过的压缩包并给出两种手动方案
+（官网安装包，或手动解压到 `runtime\node`）。全程不修改系统 PATH、不写注册表。
 
 ---
 
@@ -184,7 +202,7 @@ node tools/test-live.mjs
 ## 目录结构
 
 ```
-├── start.cmd                 # Windows 启动器（ASCII/CRLF/pause）
+├── start.cmd                 # Windows 启动器（ASCII/CRLF；自动检测并下载 Node.js）
 ├── trainer.mjs               # 命令窗 UI、双语、命令分发
 ├── lib/
 │   ├── i18n.mjs              # 英/中词条
@@ -196,9 +214,13 @@ node tools/test-live.mjs
 ├── payload/
 │   └── modifier_bridge.js    # 注入到游戏内的桥接与动作实现
 ├── tools/
+│   ├── bootstrap-node.ps1    # 无 Node.js 时自动下载便携运行时（SHA-256 校验）
 │   ├── selftest.mjs          # 28 项自检
 │   ├── test-live.mjs         # 端到端联调
-│   └── check-syntax.mjs      # ES Module 语法检查器
+│   ├── probe-startup.mjs     # 启动诊断（观察 inGame 变化）
+│   ├── check-syntax.mjs      # ES Module 语法检查器
+│   └── publish.mjs           # 一键发布到 GitHub
+├── runtime/                  # 自动下载的便携版 Node.js（git 忽略）
 └── backups/                  # 原始包备份（git 忽略）
 ```
 
